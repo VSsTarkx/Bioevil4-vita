@@ -19,7 +19,7 @@ jobs:
           convert sce_sys/livearea/contents/bg.png -resize 840x500! -depth 8 PNG8:sce_sys/livearea/contents/bg.png
           convert sce_sys/livearea/contents/startup.png -resize 280x158! -depth 8 PNG8:sce_sys/livearea/contents/startup.png
 
-            - name: Compile VPK
+      - name: Compile VPK
         run: |
           export VITASDK=/usr/local/vitasdk
           export PATH=$VITASDK/bin:$PATH
