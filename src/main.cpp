@@ -270,10 +270,12 @@ int main(int argc, char* argv[]) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    // Texturas originais
+        // Texturas originais (com -sheet0.png conforme exportado pelo Construct 2)
     Texture texSky       = loadTexture("app0:assets/tiledbackground.png");
-    Texture texForest    = loadTexture("app0:assets/forest.png");
-    Texture texForest2   = loadTexture("app0:assets/forest2.png");
+    Texture texForest    = loadTexture("app0:assets/forest-sheet0.png");
+    if (texForest.id == 0) texForest = loadTexture("app0:assets/forest.png");
+    Texture texForest2   = loadTexture("app0:assets/forest2-sheet0.png");
+    if (texForest2.id == 0) texForest2 = loadTexture("app0:assets/forest2.png");
     Texture texPlayer0   = loadTexture("app0:assets/player-sheet0.png");
     Texture texPlayer1   = loadTexture("app0:assets/player-sheet1.png");
     Texture texArmPistol = loadTexture("app0:assets/armpistol-sheet0.png");
@@ -632,10 +634,10 @@ if (player.shotAnimTimer > 0.0f) player.shotAnimTimer -= dt;
 player.animTimer += dt * 10.0f;
 }
 // ==================== RENDERIZAÇÃO EM CAMADAS ====================
-// Camada 0: Céu Azul Escuro Original (RGB 32, 32, 205) + Montanhas no Horizonte
+// Camada 0: Céu Azul Escuro Original + Silhueta das Montanhas apenas na parte superior
 glClearColor(32.0f / 255.0f, 32.0f / 255.0f, 205.0f / 255.0f, 1.0f);
 glClear(GL_COLOR_BUFFER_BIT);
-drawTiledX(texSky, camX, 0.2f, 0.0f, 240.0f, (float)gameW);
+drawTiledX(texSky, camX, 0.2f, 0.0f, 112.0f, (float)gameW);
 // Camada 1: Árvores Azuis (Tilemap RLE MAP_TREES em forest2.png)
 drawTileLayer(texForest2, gridTrees, MAP_TREES.offsetX, MAP_TREES.offsetY,
 MAP_TREES.cols, MAP_TREES.rows, camX, 0.65f, (float)gameW);
@@ -747,6 +749,19 @@ if (paused) {
 drawRectColor(0, 0, (float)gameW, (float)GAME_H, 0.0f, 0.0f, 0.0f, 0.65f);
 drawSprite(texPause, 0, 0, 24, 6, gameW * 0.5f, GAME_H * 0.45f, 72, 18, 0.5f, 0.5f, false);
 }
+// Barra de HP (3 Corações no topo, ao lado da arma)
+if (texHearts.id != 0) {
+    int frameH = texHearts.h / 4; // A folha heartx3-sheet0 tem 4 estados verticais (3, 2, 1, 0 corações)
+    if (frameH <= 0) frameH = 14;
+    int row = 3 - std::max(0, std::min(3, player.hp)); // hp=3 -> row 0; hp=0 -> row 3
+    drawSprite(texHearts, 0, row * frameH, texHearts.w, frameH, 74, 13, (float)texHearts.w, (float)frameH, 0.5f, 0.5f, false);
+} else {
+    // Fallback garantido caso o PNG tenha nome diferente
+    for (int i = 0; i < player.maxHp; ++i) {
+        float r = (i < player.hp) ? 0.9f : 0.25f;
+        drawRectColor(42.0f + i * 16.0f, 8.0f, 12.0f, 10.0f, r, 0.1f, 0.1f, 1.0f);
+    }
+}        
 vglSwapBuffers(GL_FALSE);
 oldPad = pad;
 }
