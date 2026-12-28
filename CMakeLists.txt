@@ -25,6 +25,7 @@ target_link_libraries(${PROJECT_NAME}
   vitaGL
   vitashark
   SceShaccCgExt
+  SceShaccCg_stub
   taihen_stub
   mathneon
   webp
