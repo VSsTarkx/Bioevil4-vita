@@ -7,6 +7,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include "level1_data.h"
 
 const int VITA_W = 960;
 const int VITA_H = 544;
@@ -40,13 +41,14 @@ struct Player {
     int hp = 3;
     int maxHp = 3;
     int gunHeld = 1;
+    int gold = 0;
     float invTimer = 0.0f;
     float animTimer = 0.0f;
     float shotAnimTimer = 0.0f;
 };
 
 struct Enemy {
-    int type;
+    int type; // 0 = Manuel, 1 = Diego, 2 = Maria, 3 = Chainsaw Boss
     float x, y;
     float vx, vy;
     int hp, maxHp;
@@ -57,6 +59,17 @@ struct Enemy {
     float animTimer;
 };
 
+struct BearTrap {
+    float x, y;
+    bool closed;
+    float animTimer;
+};
+
+struct BreakableBox {
+    float x, y;
+    bool active;
+};
+
 struct Bullet {
     float x, y;
     float vx, vy;
@@ -65,7 +78,7 @@ struct Bullet {
 };
 
 struct Pickup {
-    int type;
+    int type; // 0 = Herb, 1 = Coin
     float x, y, vy;
     bool active;
 };
@@ -73,6 +86,8 @@ struct Pickup {
 typedef std::vector<Enemy> EnemyList;
 typedef std::vector<Bullet> BulletList;
 typedef std::vector<Pickup> PickupList;
+typedef std::vector<BearTrap> TrapList;
+typedef std::vector<BreakableBox> BoxList;
 
 Texture loadTexture(const char* filename) {
     Texture tex;
@@ -120,6 +135,42 @@ void drawSprite(const Texture& tex, int srcX, int srcY, int srcW, int srcH,
     glEnd();
 }
 
+void drawTileLayer(const Texture& tileset, const std::vector<int>& grid,
+                   int offsetX, int offsetY, int cols, int rows,
+                   float camX, float parallax, float screenW) {
+    if (tileset.id == 0 || tileset.w <= 0) return;
+    int tilesPerRow = tileset.w / 16;
+    if (tilesPerRow <= 0) return;
+
+    float scrollX = camX * parallax;
+    int cStart = std::max(0, (int)((scrollX - offsetX) / 16) - 1);
+    int cEnd   = std::min(cols - 1, (int)((scrollX + screenW - offsetX) / 16) + 2);
+
+    glBindTexture(GL_TEXTURE_2D, tileset.id);
+    glBegin(GL_QUADS);
+    for (int r = 0; r < rows; ++r) {
+        float y1 = (float)(offsetY + r * 16);
+        float y2 = y1 + 16.0f;
+        for (int c = cStart; c <= cEnd; ++c) {
+            int tid = grid[r * cols + c];
+            if (tid < 0) continue;
+            int sx = (tid % tilesPerRow) * 16;
+            int sy = (tid / tilesPerRow) * 16;
+            float u1 = (float)sx / tileset.w;
+            float v1 = (float)sy / tileset.h;
+            float u2 = (float)(sx + 16) / tileset.w;
+            float v2 = (float)(sy + 16) / tileset.h;
+            float x1 = (float)(offsetX + c * 16) - scrollX;
+            float x2 = x1 + 16.0f;
+            glTexCoord2f(u1, v1); glVertex2f(x1, y1);
+            glTexCoord2f(u2, v1); glVertex2f(x2, y1);
+            glTexCoord2f(u2, v2); glVertex2f(x2, y2);
+            glTexCoord2f(u1, v2); glVertex2f(x1, y2);
+        }
+    }
+    glEnd();
+}
+
 void drawTiledX(const Texture& tex, float camX, float parallax, float y, float h, float screenW) {
     if (tex.id == 0 || tex.w <= 0) return;
     float startX = -std::fmod(camX * parallax, (float)tex.w);
@@ -163,21 +214,37 @@ void setupProjection(bool widescreen, int& outGameW) {
 }
 
 void resetLevelState(Player& player, EnemyList& enemies, BulletList& bullets, PickupList& pickups,
-                     bool& bossSpawned, float& camX, Mix_Music* bgmLevel) {
+                     TrapList& traps, BoxList& boxes, bool& bossSpawned, float& camX, Mix_Music* bgmLevel) {
     player = Player();
     bullets.clear();
     pickups.clear();
     bossSpawned = false;
     camX = 0.0f;
 
+    traps = {
+        {304, 192, false, 0}, {336, 192, false, 0}, {752, 192, false, 0},
+        {880, 176, false, 0}, {1136, 192, false, 0}, {2064, 192, false, 0},
+        {2128, 192, false, 0}, {2272, 160, false, 0}, {2816, 176, false, 0},
+        {2880, 192, false, 0}, {3424, 80, false, 0}, {3712, 112, false, 0}
+    };
+
+    boxes = {
+        {352, 96, true}, {400, 96, true}, {1080, 59, true},
+        {1456, 160, true}, {2896, 64, true}
+    };
+
     enemies.clear();
-    enemies.push_back({0, 420,  192, 0, 0, 3, 3, false, true, true, 0, 0});
+    // Manuel (0), Diego (1), Maria (2) nas posições exatas do data.js
+    enemies.push_back({2, 240,  192, 0, 0, 2, 2, false, true, true, 0, 0});
+    enemies.push_back({2, 270,  192, 0, 0, 2, 2, false, true, true, 0, 0});
+    enemies.push_back({0, 440,  192, 0, 0, 3, 3, false, true, true, 0, 0});
     enemies.push_back({0, 600,  176, 0, 0, 3, 3, false, true, true, 0, 0});
-    enemies.push_back({0, 810,  160, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({2, 820,  160, 0, 0, 2, 2, false, true, true, 0, 0});
     enemies.push_back({0, 1152, 192, 0, 0, 3, 3, false, true, true, 0, 0});
     enemies.push_back({1, 1216, 144, 0, 0, 6, 6, false, true, true, 0, 0});
     enemies.push_back({1, 1504, 112, 0, 0, 6, 6, false, true, true, 0, 0});
     enemies.push_back({0, 1952, 192, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({2, 2100, 192, 0, 0, 2, 2, false, true, true, 0, 0});
     enemies.push_back({0, 2432, 160, 0, 0, 3, 3, false, true, true, 0, 0});
     enemies.push_back({0, 2704, 160, 0, 0, 3, 3, false, true, true, 0, 0});
     enemies.push_back({1, 2960, 128, 0, 0, 6, 6, false, true, true, 0, 0});
@@ -203,6 +270,7 @@ int main(int argc, char* argv[]) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+    // Texturas originais
     Texture texSky       = loadTexture("app0:assets/tiledbackground.png");
     Texture texForest    = loadTexture("app0:assets/forest.png");
     Texture texForest2   = loadTexture("app0:assets/forest2.png");
@@ -215,7 +283,10 @@ int main(int argc, char* argv[]) {
     Texture texAxe       = loadTexture("app0:assets/diegoweapon-sheet0.png");
     Texture texManuel    = loadTexture("app0:assets/manuel-sheet0.png");
     Texture texDiego     = loadTexture("app0:assets/diego-sheet0.png");
+    Texture texMaria     = loadTexture("app0:assets/maria-sheet0.png");
     Texture texChainsaw  = loadTexture("app0:assets/chainsaw-sheet0.png");
+    Texture texBearTrap  = loadTexture("app0:assets/beartrap-sheet0.png");
+    Texture texSmashBox  = loadTexture("app0:assets/smashbox-sheet0.png");
     Texture texCar       = loadTexture("app0:assets/car-sheet0.png");
     Texture texHut       = loadTexture("app0:assets/hut-sheet0.png");
     Texture texHouse     = loadTexture("app0:assets/house-sheet0.png");
@@ -223,16 +294,26 @@ int main(int argc, char* argv[]) {
     Texture texSign2     = loadTexture("app0:assets/sign2-sheet0.png");
     Texture texBridge    = loadTexture("app0:assets/bridgefalling-sheet0.png");
     Texture texBridgeSt  = loadTexture("app0:assets/bridgestart-sheet0.png");
-    Texture texCloud     = loadTexture("app0:assets/cloud-sheet0.png");
     Texture texHerb      = loadTexture("app0:assets/herb-sheet0.png");
     Texture texCoin      = loadTexture("app0:assets/coinbox-sheet0.png");
     Texture texHearts    = loadTexture("app0:assets/heartx3-sheet0.png");
     Texture texHudBack   = loadTexture("app0:assets/hudgunback-sheet0.png");
     Texture texHudPistol = loadTexture("app0:assets/hudpistol-sheet0.png");
     Texture texHudShot   = loadTexture("app0:assets/hudpistol-sheet1.png");
+    Texture texHudCoinBk = loadTexture("app0:assets/hudcoinback-sheet0.png");
+    Texture texHudCoin   = loadTexture("app0:assets/hudcoin-sheet0.png");
+    Texture texHudAmmo   = loadTexture("app0:assets/hudammo-sheet0.png");
     Texture texBossHud   = loadTexture("app0:assets/bosshealth-sheet0.png");
     Texture texPause     = loadTexture("app0:assets/pause-sheet0.png");
 
+    // Decodifica os 5 tilemaps RLE originais do level1_data.h
+    std::vector<int> gridTrees   = decodeRLE(MAP_TREES.rle,    MAP_TREES.cols * MAP_TREES.rows);
+    std::vector<int> gridBushesA = decodeRLE(MAP_BUSHES_A.rle, MAP_BUSHES_A.cols * MAP_BUSHES_A.rows);
+    std::vector<int> gridBushesB = decodeRLE(MAP_BUSHES_B.rle, MAP_BUSHES_B.cols * MAP_BUSHES_B.rows);
+    std::vector<int> gridTilesA  = decodeRLE(MAP_TILES_A.rle,  MAP_TILES_A.cols * MAP_TILES_A.rows);
+    std::vector<int> gridTilesB  = decodeRLE(MAP_TILES_B.rle,  MAP_TILES_B.cols * MAP_TILES_B.rows);
+
+    // Áudios originais
     Mix_Chunk* sfxShoot   = Mix_LoadWAV("app0:assets/shoot.ogg");
     Mix_Chunk* sfxShotgun = Mix_LoadWAV("app0:assets/shotgun.ogg");
     Mix_Chunk* sfxJump    = Mix_LoadWAV("app0:assets/jump003.ogg");
@@ -240,6 +321,8 @@ int main(int argc, char* argv[]) {
     Mix_Chunk* sfxDie     = Mix_LoadWAV("app0:assets/meatyshorter.ogg");
     Mix_Chunk* sfxCollect = Mix_LoadWAV("app0:assets/collect.ogg");
     Mix_Chunk* sfxCoin    = Mix_LoadWAV("app0:assets/pickup_coin3.ogg");
+    Mix_Chunk* sfxSnap    = Mix_LoadWAV("app0:assets/snap.ogg");
+    Mix_Chunk* sfxBox     = Mix_LoadWAV("app0:assets/bullethit004.ogg");
     Mix_Music* bgmLevel   = Mix_LoadMUS("app0:assets/Level_II-003.ogg");
     Mix_Music* bgmBoss    = Mix_LoadMUS("app0:assets/bossfight-004.ogg");
 
@@ -313,16 +396,19 @@ int main(int argc, char* argv[]) {
     EnemyList enemies;
     BulletList bullets;
     PickupList pickups;
+    TrapList traps;
+    BoxList boxes;
     bool bossSpawned = false;
     bool paused = false;
     float camX = 0.0f;
 
-    resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
+    resetLevelState(player, enemies, bullets, pickups, traps, boxes, bossSpawned, camX, bgmLevel);
 
     const int pIdle[4][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}};
     const int pWalk[5][2] = {{43, 43}, {85, 43}, {1, 85}, {43, 85}, {85, 85}};
     const int mWalk[6][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}, {43, 43}, {85, 43}};
     const int dIdle[4][2] = {{1, 1}, {51, 1}, {1, 51}, {51, 51}};
+    const int rWalk[4][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}};
     const int cWalk[5][2] = {{83, 83}, {165, 83}, {1, 165}, {83, 165}, {165, 165}};
 
     SceCtrlData pad, oldPad;
@@ -346,7 +432,7 @@ int main(int argc, char* argv[]) {
                 setupProjection(widescreen, gameW);
             }
             if (pressed & SCE_CTRL_CIRCLE) {
-                resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
+                resetLevelState(player, enemies, bullets, pickups, traps, boxes, bossSpawned, camX, bgmLevel);
                 paused = false;
             }
         } else {
@@ -380,41 +466,48 @@ int main(int argc, char* argv[]) {
                     if (sfxShoot) Mix_PlayChannel(-1, sfxShoot, 0);
                     bullets.push_back({bx, by, 310.0f * dir, 0.0f, false, true});
                 } else {
-                    if (sfxShotgun) Mix_PlayChannel(-1, sfxShotgun, 0);
-                    bullets.push_back({bx, by, 310.0f * dir, -35.0f, false, true});
-                    bullets.push_back({bx, by, 320.0f * dir,   0.0f, false, true});
-                    bullets.push_back({bx, by, 310.0f * dir,  35.0f, false, true});
-                }
-            }
-
-            float prevY = player.y;
-            player.vy += 650.0f * dt;
-            player.x += player.vx * dt;
-            player.y += player.vy * dt;
-
-            if (player.x < 16.0f) player.x = 16.0f;
-            if (player.x > LEVEL_W - 16.0f) player.x = LEVEL_W - 16.0f;
-
-            player.onGround = false;
-            for (const auto& s : solids) {
-                if (player.x + 6 > s.x && player.x - 6 < s.x + s.w) {
-                    if (player.vy >= 0 && prevY <= s.y + 4 && player.y >= s.y) {
-                        player.y = s.y;
-                        player.vy = 0;
-                        player.onGround = true;
-                    } else if (!s.jumpthru && player.y > s.y + 6 && player.y - 24 < s.y + s.h) {
-                        if (player.vx > 0 && player.x - 6 < s.x) player.x = s.x - 6;
-                        if (player.vx < 0 && player.x + 6 > s.x + s.w) player.x = s.x + s.w + 6;
-                    }
-                }
-            }
-
+if (sfxShotgun) Mix_PlayChannel(-1, sfxShotgun, 0);
+bullets.push_back({bx, by, 310.0f * dir, -35.0f, false, true});
+bullets.push_back({bx, by, 320.0f * dir,   0.0f, false, true});
+bullets.push_back({bx, by, 310.0f * dir,  35.0f, false, true});
+}
+}
+float prevY = player.y;
+player.vy += 650.0f * dt;
+player.x += player.vx * dt;
+player.y += player.vy * dt;
+if (player.x < 16.0f) player.x = 16.0f;
+if (player.x > LEVEL_W - 16.0f) player.x = LEVEL_W - 16.0f;
+player.onGround = false;
+for (const auto& s : solids) {
+if (player.x + 6 > s.x && player.x - 6 < s.x + s.w) {
+if (player.vy >= 0 && prevY <= s.y + 4 && player.y >= s.y) {
+player.y = s.y;
+player.vy = 0;
+player.onGround = true;
+} else if (!s.jumpthru && player.y > s.y + 6 && player.y - 24 < s.y + s.h) {
+if (player.vx > 0 && player.x - 6 < s.x) player.x = s.x - 6;
+if (player.vx < 0 && player.x + 6 > s.x + s.w) player.x = s.x + s.w + 6;
+}
+}
+}
+// Armadilhas de urso (Beartrap)
+for (auto& t : traps) {
+if (!t.closed && player.invTimer <= 0.0f &&
+checkAABB(player.x - 5, player.y - 12, 10, 12, t.x - 7, t.y - 6, 14, 6)) {
+t.closed = true;
+player.hp--;
+player.invTimer = 1.2f;
+if (sfxSnap) Mix_PlayChannel(-1, sfxSnap, 0);
+if (player.hp <= 0) resetLevelState(player, enemies, bullets, pickups, traps, boxes, bossSpawned, camX, bgmLevel);
+}
+}
 if (player.y > GAME_H + 30) {
-resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
+resetLevelState(player, enemies, bullets, pickups, traps, boxes, bossSpawned, camX, bgmLevel);
 }
 if (!bossSpawned && player.x > 4320.0f) {
 bossSpawned = true;
-enemies.push_back({2, 4720.0f, 160.0f, 0, 0, 25, 25, false, true, true, 0, 0});
+enemies.push_back({3, 4720.0f, 160.0f, 0, 0, 25, 25, false, true, true, 0, 0});
 if (bgmBoss) Mix_PlayMusic(bgmBoss, -1);
 }
 float targetCam = player.x - (gameW * 0.4f);
@@ -424,20 +517,23 @@ camX += (targetCam - camX) * 0.15f;
 for (auto& e : enemies) {
 if (!e.active) continue;
 float dist = player.x - e.x;
-if (std::abs(dist) > 360.0f && e.type != 2) continue;
+if (std::abs(dist) > 360.0f && e.type != 3) continue;
 e.animTimer += dt * 8.0f;
 e.aiTimer += dt;
-if (e.type == 0) {
+if (e.type == 0) { // Manuel
 e.facingRight = (dist > 0);
 e.vx = e.facingRight ? 65.0f : -65.0f;
-} else if (e.type == 1) {
+} else if (e.type == 1) { // Diego
 e.facingRight = (dist > 0);
 e.vx = 0.0f;
 if (e.aiTimer > 2.2f) {
 e.aiTimer = 0.0f;
 bullets.push_back({e.x, e.y - 22.0f, e.facingRight ? 150.0f : -150.0f, -40.0f, true, true});
 }
-} else if (e.type == 2) {
+} else if (e.type == 2) { // Maria
+e.facingRight = (dist > 0);
+e.vx = e.facingRight ? 55.0f : -55.0f;
+} else if (e.type == 3) { // Chainsaw Boss
 e.facingRight = (dist > 0);
 e.vx = e.facingRight ? 88.0f : -88.0f;
 }
@@ -454,13 +550,13 @@ e.onGround = true;
 }
 }
 }
-float ew = (e.type == 2) ? 24.0f : 14.0f;
-float eh = (e.type == 2) ? 36.0f : 24.0f;
+float ew = (e.type == 3) ? 24.0f : 14.0f;
+float eh = (e.type == 3) ? 36.0f : 24.0f;
 if (player.invTimer <= 0.0f && checkAABB(player.x - 6, player.y - 24, 12, 24, e.x - ew / 2, e.y - eh, ew, eh)) {
 player.hp--;
 player.invTimer = 1.2f;
 if (sfxHit) Mix_PlayChannel(-1, sfxHit, 0);
-if (player.hp <= 0) resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
+if (player.hp <= 0) resetLevelState(player, enemies, bullets, pickups, traps, boxes, bossSpawned, camX, bgmLevel);
 }
 }
 for (auto& b : bullets) {
@@ -473,10 +569,21 @@ b.active = false;
 continue;
 }
 if (!b.fromEnemy) {
+for (auto& bx : boxes) {
+if (!bx.active) continue;
+if (checkAABB(b.x - 4, b.y - 4, 8, 8, bx.x - 10, bx.y - 16, 20, 16)) {
+b.active = false;
+bx.active = false;
+if (sfxBox) Mix_PlayChannel(-1, sfxBox, 0);
+pickups.push_back({1, bx.x, bx.y - 8.0f, -120.0f, true});
+break;
+}
+}
+if (!b.active) continue;
 for (auto& e : enemies) {
 if (!e.active) continue;
-float ew = (e.type == 2) ? 26.0f : 16.0f;
-float eh = (e.type == 2) ? 40.0f : 28.0f;
+float ew = (e.type == 3) ? 26.0f : 16.0f;
+float eh = (e.type == 3) ? 40.0f : 28.0f;
 if (checkAABB(b.x - 4, b.y - 4, 8, 8, e.x - ew / 2, e.y - eh, ew, eh)) {
 b.active = false;
 e.hp -= (player.gunHeld == 2) ? 2 : 1;
@@ -495,7 +602,7 @@ b.active = false;
 player.hp--;
 player.invTimer = 1.2f;
 if (sfxHit) Mix_PlayChannel(-1, sfxHit, 0);
-if (player.hp <= 0) resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
+if (player.hp <= 0) resetLevelState(player, enemies, bullets, pickups, traps, boxes, bossSpawned, camX, bgmLevel);
 }
 }
 }
@@ -515,6 +622,7 @@ if (p.type == 0) {
 player.hp = std::min(player.maxHp, player.hp + 1);
 if (sfxCollect) Mix_PlayChannel(-1, sfxCollect, 0);
 } else {
+player.gold += 100;
 if (sfxCoin) Mix_PlayChannel(-1, sfxCoin, 0);
 }
 }
@@ -523,33 +631,53 @@ if (player.invTimer > 0.0f) player.invTimer -= dt;
 if (player.shotAnimTimer > 0.0f) player.shotAnimTimer -= dt;
 player.animTimer += dt * 10.0f;
 }
-glClearColor(0.12f, 0.12f, 0.80f, 1.0f);
+// ==================== RENDERIZAÇÃO EM CAMADAS ====================
+// Camada 0: Céu Azul Escuro Original (RGB 32, 32, 205) + Montanhas no Horizonte
+glClearColor(32.0f / 255.0f, 32.0f / 255.0f, 205.0f / 255.0f, 1.0f);
 glClear(GL_COLOR_BUFFER_BIT);
-drawTiledX(texSky,     camX, 0.2f, 0.0f, 240.0f, (float)gameW);
-drawTiledX(texForest2, camX, 0.4f, 0.0f, 240.0f, (float)gameW);
-drawTiledX(texForest,  camX, 0.7f, 0.0f, 240.0f, (float)gameW);
+drawTiledX(texSky, camX, 0.2f, 0.0f, 240.0f, (float)gameW);
+// Camada 1: Árvores Azuis (Tilemap RLE MAP_TREES em forest2.png)
+drawTileLayer(texForest2, gridTrees, MAP_TREES.offsetX, MAP_TREES.offsetY,
+MAP_TREES.cols, MAP_TREES.rows, camX, 0.65f, (float)gameW);
+// Camada 2: Arbustos e Cercas de Madeira (Tilemaps MAP_BUSHES_A e B em forest2.png)
+drawTileLayer(texForest2, gridBushesA, MAP_BUSHES_A.offsetX, MAP_BUSHES_A.offsetY,
+MAP_BUSHES_A.cols, MAP_BUSHES_A.rows, camX, 1.0f, (float)gameW);
+drawTileLayer(texForest2, gridBushesB, MAP_BUSHES_B.offsetX, MAP_BUSHES_B.offsetY,
+MAP_BUSHES_B.cols, MAP_BUSHES_B.rows, camX, 1.0f, (float)gameW);
+// Camada 3: Terreno, Barrancos de Terra/Grama e Cabanas (Tilemaps MAP_TILES_A e B em forest.png)
+drawTileLayer(texForest, gridTilesA, MAP_TILES_A.offsetX, MAP_TILES_A.offsetY,
+MAP_TILES_A.cols, MAP_TILES_A.rows, camX, 1.0f, (float)gameW);
+drawTileLayer(texForest, gridTilesB, MAP_TILES_B.offsetX, MAP_TILES_B.offsetY,
+MAP_TILES_B.cols, MAP_TILES_B.rows, camX, 1.0f, (float)gameW);
+// Decorações (Carro, Cabanas, Placas, Ponte)
 for (const auto& pr : props) {
 if (pr.x + pr.w < camX - 64 || pr.x - pr.w > camX + gameW + 64) continue;
 drawSprite(*pr.tex, 0, 0, pr.tex->w, pr.tex->h, pr.x - camX, pr.y, pr.w, pr.h, pr.ox, pr.oy, pr.flipX);
 }
-for (const auto& s : solids) {
-if (s.x + s.w < camX || s.x > camX + gameW) continue;
-if (s.y >= 220 && s.w > 1000) continue;
-if (s.jumpthru) {
-for (float tx = s.x; tx < s.x + s.w; tx += 16.0f) {
-Texture& tTile = (s.x >= 2352 && s.x <= 2672) ? texBridge : texCloud;
-drawSprite(tTile, 0, 0, 16, 16, tx - camX, s.y, 16, 16, 0, 0, false);
+// Ponte de madeira (x=2352..2672)
+for (float tx = 2352.0f; tx < 2672.0f; tx += 16.0f) {
+if (tx + 16 < camX || tx > camX + gameW) continue;
+drawSprite(texBridge, 0, 0, 16, 16, tx - camX, 160.0f, 16, 16, 0, 0, false);
 }
-} else {
-drawRectColor(s.x - camX, s.y, s.w, s.h, 0.16f, 0.12f, 0.09f, 1.0f);
-drawRectColor(s.x - camX, s.y, s.w, 4.0f, 0.22f, 0.42f, 0.18f, 1.0f);
+// Caixas quebráveis e Armadilhas de urso
+for (const auto& bx : boxes) {
+if (!bx.active || bx.x < camX - 32 || bx.x > camX + gameW + 32) continue;
+drawSprite(texSmashBox, 1, 1, 32, 16, bx.x - camX, bx.y, 32, 16, 0.5f, 1.0f, false);
 }
+for (const auto& t : traps) {
+if (t.x < camX - 32 || t.x > camX + gameW + 32) continue;
+int tx = t.closed ? 69 : 1;
+int ty = t.closed ? 35 : 1;
+drawSprite(texBearTrap, tx, ty, 32, 32, t.x - camX, t.y, 32, 32, 0.5f, 1.0f, false);
 }
+// Itens Dropados
 for (const auto& p : pickups) {
 if (!p.active) continue;
 if (p.type == 0) drawSprite(texHerb, 1, 1, 32, 32, p.x - camX, p.y, 24, 24, 0.5f, 0.8f, false);
 else drawSprite(texCoin, 1, 1, 32, 32, p.x - camX, p.y, 24, 24, 0.5f, 1.0f, false);
 }
+
+  // Inimigos e Chefe
 const Enemy* activeBoss = nullptr;
 for (const auto& e : enemies) {
 if (!e.active) continue;
@@ -561,11 +689,15 @@ drawSprite(texManuel, mWalk[f][0], mWalk[f][1], 40, 40, e.x - camX, e.y, 40, 40,
 int f = ((int)e.animTimer) % 4;
 drawSprite(texDiego, dIdle[f][0], dIdle[f][1], 48, 48, e.x - camX, e.y, 48, 48, 0.375f, 1.0f, !e.facingRight);
 } else if (e.type == 2) {
+int f = ((int)e.animTimer) % 4;
+drawSprite(texMaria, rWalk[f][0], rWalk[f][1], 40, 40, e.x - camX, e.y, 40, 40, 0.5f, 1.0f, !e.facingRight);
+} else if (e.type == 3) {
 activeBoss = &e;
 int f = ((int)e.animTimer) % 5;
 drawSprite(texChainsaw, cWalk[f][0], cWalk[f][1], 80, 80, e.x - camX, e.y, 80, 80, 0.775f, 1.0f, e.facingRight);
 }
 }
+// Jogador (Leon) + Braço da Arma
 bool blinkHide = (player.invTimer > 0.0f && ((int)(player.invTimer * 20) % 2 == 0));
 if (!blinkHide) {
 if (!player.onGround) {
@@ -583,6 +715,7 @@ int armX = (player.shotAnimTimer > 0.0f) ? 43 : 1;
 int armY = (player.shotAnimTimer > 0.0f) ? 43 : 1;
 drawSprite(armTex, armX, armY, 40, 40, player.x - camX, player.y - 15.0f, 40, 40, 0.375f, 0.625f, !player.facingRight);
 }
+// Projéteis
 for (const auto& b : bullets) {
 if (!b.active) continue;
 if (b.fromEnemy) {
@@ -592,14 +725,18 @@ Texture& bTex = (player.gunHeld == 2) ? texBulletShot : texBullet;
 drawSprite(bTex, 0, 0, 16, 16, b.x - camX, b.y, 16, 16, 0.5f, 0.5f, b.vx < 0);
 }
 }
-drawSprite(texHudBack, 0, 0, 28, 27, 22, 20, 28, 27, 0.5f, 0.5f, false);
+// HUD Superior Idêntico ao Original
+drawSprite(texHudBack, 0, 0, 28, 27, 21, 20, 28, 27, 0.535f, 0.518f, false);
 Texture& hudGun = (player.gunHeld == 2) ? texHudShot : texHudPistol;
-drawSprite(hudGun, 0, 0, 23, 27, 22, 20, 23, 27, 0.5f, 0.5f, false);
+drawSprite(hudGun, 0, 0, 23, 27, 18, 20, 23, 27, 0.521f, 0.518f, false);
+drawSprite(texHudAmmo, 0, 0, 11, 6, 19, 38, 11, 6, 0.5f, 0.5f, false);
 int hSrcX = 167, hSrcY = 17;
 if (player.hp >= 3) { hSrcX = 1; hSrcY = 33; }
 else if (player.hp == 2) { hSrcX = 1; hSrcY = 17; }
 else if (player.hp == 1) { hSrcX = 84; hSrcY = 17; }
-drawSprite(texHearts, hSrcX, hSrcY, 81, 14, 82, 14, 81, 14, 0.5f, 0.5f, false);
+drawSprite(texHearts, hSrcX, hSrcY, 81, 14, 74, 13, 81, 14, 0.506f, 0.5f, false);
+drawSprite(texHudCoinBk, 0, 0, 42, 11, 55, 28, 42, 11, 0.5f, 0.545f, false);
+drawSprite(texHudCoin, 0, 0, 6, 8, 37, 28, 6, 8, 0.5f, 0.5f, false);
 if (activeBoss) {
 float bx = gameW - 60.0f;
 drawSprite(texBossHud, 0, 0, 102, 21, bx, 16, 102, 21, 0.5f, 0.5f, false);
@@ -615,4 +752,4 @@ oldPad = pad;
 }
 sceKernelExitProcess(0);
 return 0;
-}
+}     
