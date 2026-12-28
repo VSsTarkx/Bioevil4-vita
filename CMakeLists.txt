@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.10)
-project(BioEvil4Vita)
 
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+  if(DEFINED ENV{VITASDK})
+    set(CMAKE_TOOLCHAIN_FILE "$ENV{VITASDK}/share/vita.toolchain.cmake" CACHE PATH "toolchain file")
+  else()
+    set(CMAKE_TOOLCHAIN_FILE "/usr/local/vitasdk/share/vita.toolchain.cmake" CACHE PATH "toolchain file")
+  endif()
+endif()
+
+project(BioEvil4Vita)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "BioEvil 4")
@@ -11,24 +19,45 @@ add_executable(${PROJECT_NAME}
 )
 
 target_link_libraries(${PROJECT_NAME}
+  SDL2_image
+  SDL2_mixer
+  SDL2
   vitaGL
   vitashark
   SceShaccCgExt
   taihen_stub
-  SceGxm_stub
-  SceDisplay_stub
-  SceCtrl_stub
-  SceAudio_stub
-  SceSysmodule_stub
-  SceCommonDialog_stub
-  SceAppMgr_stub
-  SDL2
-  SDL2_image
-  SDL2_mixer
+  mathneon
+  webp
+  webpdemux
+  png
+  jpeg
+  modplug
+  opusfile
+  opus
+  xmp
   vorbisfile
   vorbis
   ogg
+  mpg123
+  FLAC
+  mikmod
+  SceAudioIn_stub
+  SceAudio_stub
+  SceCtrl_stub
+  SceDisplay_stub
+  SceGxm_stub
+  SceHid_stub
+  SceIme_stub
+  SceMotion_stub
+  SceTouch_stub
+  SceCommonDialog_stub
+  SceAppMgr_stub
+  SceSysmodule_stub
+  SceKernelDmacMgr_stub
+  SceLibKernel_stub
+  pthread
   m
+  z
 )
 
 vita_create_self(${PROJECT_NAME}.self ${PROJECT_NAME})
