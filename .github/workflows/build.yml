@@ -11,11 +11,39 @@ jobs:
       image: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Generate sce_sys assets
+        run: |
+          mkdir -p sce_sys/livearea/contents
+          python3 -c '
+          import zlib, struct
+          def make_png(w, h, r, g, b):
+              raw = b"".join(b"\x00" + bytes([r, g, b]) * w for _ in range(h))
+              def chunk(tag, data):
+                  return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+              ihdr = struct.pack("!IIBBBBB", w, h, 8, 2, 0, 0, 0)
+              return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+          open("sce_sys/icon0.png", "wb").write(make_png(128, 128, 140, 15, 15))
+          open("sce_sys/livearea/contents/bg.png", "wb").write(make_png(840, 500, 20, 20, 35))
+          '
+          cat << 'EOF' > sce_sys/livearea/contents/template.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <livearea style="a1" format-ver="01.00" content-rev="1">
+            <livearea-background>
+              <image>bg.png</image>
+            </livearea-background>
+            <gate>
+              <startup-image>icon0.png</startup-image>
+            </gate>
+          </livearea>
+          EOF
+
       - name: Compile VPK
         run: |
-          mkdir build && cd build
+          mkdir -p build && cd build
           cmake ..
           make -j$(nproc)
+
       - name: Upload VPK Artifact
         uses: actions/upload-artifact@v4
         with:
