@@ -230,7 +230,6 @@ int main(int argc, char* argv[]) {
         oldPad = pad;
     }
 
-    vglEnd();
     sceKernelExitProcess(0);
     return 0;
 }
