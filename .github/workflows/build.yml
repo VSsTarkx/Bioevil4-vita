@@ -1,0 +1,23 @@
+name: Build PS Vita VPK
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile VPK
+        run: |
+          mkdir build && cd build
+          cmake ..
+          make -j$(nproc)
+      - name: Upload VPK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BioEvil4-Vita
+          path: build/*.vpk
