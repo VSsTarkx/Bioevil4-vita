@@ -70,6 +70,10 @@ struct Pickup {
     bool active;
 };
 
+typedef std::vector<Enemy> EnemyList;
+typedef std::vector<Bullet> BulletList;
+typedef std::vector<Pickup> PickupList;
+
 Texture loadTexture(const char* filename) {
     Texture tex;
     SDL_Surface* surf = IMG_Load(filename);
@@ -158,6 +162,32 @@ void setupProjection(bool widescreen, int& outGameW) {
     glLoadIdentity();
 }
 
+void resetLevelState(Player& player, EnemyList& enemies, BulletList& bullets, PickupList& pickups,
+                     bool& bossSpawned, float& camX, Mix_Music* bgmLevel) {
+    player = Player();
+    bullets.clear();
+    pickups.clear();
+    bossSpawned = false;
+    camX = 0.0f;
+
+    enemies.clear();
+    enemies.push_back({0, 420,  192, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({0, 600,  176, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({0, 810,  160, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({0, 1152, 192, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({1, 1216, 144, 0, 0, 6, 6, false, true, true, 0, 0});
+    enemies.push_back({1, 1504, 112, 0, 0, 6, 6, false, true, true, 0, 0});
+    enemies.push_back({0, 1952, 192, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({0, 2432, 160, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({0, 2704, 160, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({1, 2960, 128, 0, 0, 6, 6, false, true, true, 0, 0});
+    enemies.push_back({1, 3152, 144, 0, 0, 6, 6, false, true, true, 0, 0});
+    enemies.push_back({0, 3744, 112, 0, 0, 3, 3, false, true, true, 0, 0});
+    enemies.push_back({1, 3936, 128, 0, 0, 6, 6, false, true, true, 0, 0});
+    enemies.push_back({0, 4144, 128, 0, 0, 3, 3, false, true, true, 0, 0});
+
+    if (bgmLevel) Mix_PlayMusic(bgmLevel, -1);
+}
 int main(int argc, char* argv[]) {
     vglInit(0x800000);
     SDL_Init(SDL_INIT_AUDIO);
@@ -278,117 +308,109 @@ int main(int argc, char* argv[]) {
         {&texHouse,    4432, 16,  208,144,0.0f, 0.0f, false},
         {&texSign2,    4640, 160, 48, 48, 0.0f, 1.0f, false}
     };
-Player player;
-std::vector enemies;
-std::vector bullets;
-std::vector pickups;
-bool bossSpawned = false;
-bool paused = false;
-float camX = 0.0f;
-auto resetLevel = & {
-player = Player();
-bullets.clear();
-pickups.clear();
-bossSpawned = false;
-camX = 0.0f;
-enemies = {
-{0, 420,  192, 0, 0, 3, 3, false, true, true, 0, 0},
-{0, 600,  176, 0, 0, 3, 3, false, true, true, 0, 0},
-{0, 810,  160, 0, 0, 3, 3, false, true, true, 0, 0},
-{0, 1152, 192, 0, 0, 3, 3, false, true, true, 0, 0},
-{1, 1216, 144, 0, 0, 6, 6, false, true, true, 0, 0},
-{1, 1504, 112, 0, 0, 6, 6, false, true, true, 0, 0},
-{0, 1952, 192, 0, 0, 3, 3, false, true, true, 0, 0},
-{0, 2432, 160, 0, 0, 3, 3, false, true, true, 0, 0},
-{0, 2704, 160, 0, 0, 3, 3, false, true, true, 0, 0},
-{1, 2960, 128, 0, 0, 6, 6, false, true, true, 0, 0},
-{1, 3152, 144, 0, 0, 6, 6, false, true, true, 0, 0},
-{0, 3744, 112, 0, 0, 3, 3, false, true, true, 0, 0},
-{1, 3936, 128, 0, 0, 6, 6, false, true, true, 0, 0},
-{0, 4144, 128, 0, 0, 3, 3, false, true, true, 0, 0}
-};
-if (bgmLevel) Mix_PlayMusic(bgmLevel, -1);
-};
-resetLevel();
-const int pIdle[4][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}};
-const int pWalk[5][2] = {{43, 43}, {85, 43}, {1, 85}, {43, 85}, {85, 85}};
-const int mWalk[6][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}, {43, 43}, {85, 43}};
-const int dIdle[4][2] = {{1, 1}, {51, 1}, {1, 51}, {51, 51}};
-const int cWalk[5][2] = {{83, 83}, {165, 83}, {1, 165}, {83, 165}, {165, 165}};
-SceCtrlData pad, oldPad;
-memset(&oldPad, 0, sizeof(oldPad));
-const float dt = 1.0f / 60.0f;
-while (1) {
-sceCtrlPeekBufferPositive(0, &pad, 1);
-uint32_t pressed = pad.buttons & ~oldPad.buttons;
-if ((pad.buttons & SCE_CTRL_START) && (pad.buttons & SCE_CTRL_SELECT)) break;
-if (pressed & SCE_CTRL_START) {
-paused = !paused;
-}
-if (paused) {
-if (pressed & SCE_CTRL_CROSS) paused = false;
-if (pressed & SCE_CTRL_TRIANGLE) {
-widescreen = !widescreen;
-setupProjection(widescreen, gameW);
-}
-if (pressed & SCE_CTRL_CIRCLE) {
-resetLevel();
-paused = false;
-}
-} else {
-if ((pressed & SCE_CTRL_LTRIGGER) || (pressed & SCE_CTRL_TRIANGLE)) {
-player.gunHeld = (player.gunHeld == 1) ? 2 : 1;
-}
-player.vx = 0.0f;
-if ((pad.buttons & SCE_CTRL_LEFT) || pad.lx < 80) {
-player.vx = -95.0f;
-player.facingRight = false;
-}
-if ((pad.buttons & SCE_CTRL_RIGHT) || pad.lx > 175) {
-player.vx = 95.0f;
-player.facingRight = true;
-}
-if ((pressed & SCE_CTRL_CROSS) && player.onGround) {
-player.vy = -255.0f;
-player.onGround = false;
-if (sfxJump) Mix_PlayChannel(-1, sfxJump, 0);
-}
-if ((pressed & SCE_CTRL_SQUARE) || (pressed & SCE_CTRL_RTRIGGER)) {
-player.shotAnimTimer = 0.15f;
-float bx = player.x + (player.facingRight ? 14.0f : -14.0f);
-float by = player.y - 18.0f;
-float dir = player.facingRight ? 1.0f : -1.0f;
-if (player.gunHeld == 1) {
-if (sfxShoot) Mix_PlayChannel(-1, sfxShoot, 0);
-bullets.push_back({bx, by, 310.0f * dir, 0.0f, false, true});
-} else {
-if (sfxShotgun) Mix_PlayChannel(-1, sfxShotgun, 0);
-bullets.push_back({bx, by, 310.0f * dir, -35.0f, false, true});
-bullets.push_back({bx, by, 320.0f * dir,   0.0f, false, true});
-bullets.push_back({bx, by, 310.0f * dir,  35.0f, false, true});
-}
-}
-float prevY = player.y;
-player.vy += 650.0f * dt;
-player.x += player.vx * dt;
-player.y += player.vy * dt;
-if (player.x < 16.0f) player.x = 16.0f;
-if (player.x > LEVEL_W - 16.0f) player.x = LEVEL_W - 16.0f;
-player.onGround = false;
-for (const auto& s : solids) {
-if (player.x + 6 > s.x && player.x - 6 < s.x + s.w) {
-if (player.vy >= 0 && prevY <= s.y + 4 && player.y >= s.y) {
-player.y = s.y;
-player.vy = 0;
-player.onGround = true;
-} else if (!s.jumpthru && player.y > s.y + 6 && player.y - 24 < s.y + s.h) {
-if (player.vx > 0 && player.x - 6 < s.x) player.x = s.x - 6;
-if (player.vx < 0 && player.x + 6 > s.x + s.w) player.x = s.x + s.w + 6;
-}
-}
-}
+
+    Player player;
+    EnemyList enemies;
+    BulletList bullets;
+    PickupList pickups;
+    bool bossSpawned = false;
+    bool paused = false;
+    float camX = 0.0f;
+
+    resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
+
+    const int pIdle[4][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}};
+    const int pWalk[5][2] = {{43, 43}, {85, 43}, {1, 85}, {43, 85}, {85, 85}};
+    const int mWalk[6][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}, {43, 43}, {85, 43}};
+    const int dIdle[4][2] = {{1, 1}, {51, 1}, {1, 51}, {51, 51}};
+    const int cWalk[5][2] = {{83, 83}, {165, 83}, {1, 165}, {83, 165}, {165, 165}};
+
+    SceCtrlData pad, oldPad;
+    memset(&oldPad, 0, sizeof(oldPad));
+    const float dt = 1.0f / 60.0f;
+
+    while (1) {
+        sceCtrlPeekBufferPositive(0, &pad, 1);
+        uint32_t pressed = pad.buttons & ~oldPad.buttons;
+
+        if ((pad.buttons & SCE_CTRL_START) && (pad.buttons & SCE_CTRL_SELECT)) break;
+
+        if (pressed & SCE_CTRL_START) {
+            paused = !paused;
+        }
+
+        if (paused) {
+            if (pressed & SCE_CTRL_CROSS) paused = false;
+            if (pressed & SCE_CTRL_TRIANGLE) {
+                widescreen = !widescreen;
+                setupProjection(widescreen, gameW);
+            }
+            if (pressed & SCE_CTRL_CIRCLE) {
+                resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
+                paused = false;
+            }
+        } else {
+            if ((pressed & SCE_CTRL_LTRIGGER) || (pressed & SCE_CTRL_TRIANGLE)) {
+                player.gunHeld = (player.gunHeld == 1) ? 2 : 1;
+            }
+
+            player.vx = 0.0f;
+            if ((pad.buttons & SCE_CTRL_LEFT) || pad.lx < 80) {
+                player.vx = -95.0f;
+                player.facingRight = false;
+            }
+            if ((pad.buttons & SCE_CTRL_RIGHT) || pad.lx > 175) {
+                player.vx = 95.0f;
+                player.facingRight = true;
+            }
+
+            if ((pressed & SCE_CTRL_CROSS) && player.onGround) {
+                player.vy = -255.0f;
+                player.onGround = false;
+                if (sfxJump) Mix_PlayChannel(-1, sfxJump, 0);
+            }
+
+            if ((pressed & SCE_CTRL_SQUARE) || (pressed & SCE_CTRL_RTRIGGER)) {
+                player.shotAnimTimer = 0.15f;
+                float bx = player.x + (player.facingRight ? 14.0f : -14.0f);
+                float by = player.y - 18.0f;
+                float dir = player.facingRight ? 1.0f : -1.0f;
+
+                if (player.gunHeld == 1) {
+                    if (sfxShoot) Mix_PlayChannel(-1, sfxShoot, 0);
+                    bullets.push_back({bx, by, 310.0f * dir, 0.0f, false, true});
+                } else {
+                    if (sfxShotgun) Mix_PlayChannel(-1, sfxShotgun, 0);
+                    bullets.push_back({bx, by, 310.0f * dir, -35.0f, false, true});
+                    bullets.push_back({bx, by, 320.0f * dir,   0.0f, false, true});
+                    bullets.push_back({bx, by, 310.0f * dir,  35.0f, false, true});
+                }
+            }
+
+            float prevY = player.y;
+            player.vy += 650.0f * dt;
+            player.x += player.vx * dt;
+            player.y += player.vy * dt;
+
+            if (player.x < 16.0f) player.x = 16.0f;
+            if (player.x > LEVEL_W - 16.0f) player.x = LEVEL_W - 16.0f;
+
+            player.onGround = false;
+            for (const auto& s : solids) {
+                if (player.x + 6 > s.x && player.x - 6 < s.x + s.w) {
+                    if (player.vy >= 0 && prevY <= s.y + 4 && player.y >= s.y) {
+                        player.y = s.y;
+                        player.vy = 0;
+                        player.onGround = true;
+                    } else if (!s.jumpthru && player.y > s.y + 6 && player.y - 24 < s.y + s.h) {
+                        if (player.vx > 0 && player.x - 6 < s.x) player.x = s.x - 6;
+                        if (player.vx < 0 && player.x + 6 > s.x + s.w) player.x = s.x + s.w + 6;
+                    }
+                }
+            }
+
 if (player.y > GAME_H + 30) {
-resetLevel();
+resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
 }
 if (!bossSpawned && player.x > 4320.0f) {
 bossSpawned = true;
@@ -438,7 +460,7 @@ if (player.invTimer <= 0.0f && checkAABB(player.x - 6, player.y - 24, 12, 24, e.
 player.hp--;
 player.invTimer = 1.2f;
 if (sfxHit) Mix_PlayChannel(-1, sfxHit, 0);
-if (player.hp <= 0) resetLevel();
+if (player.hp <= 0) resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
 }
 }
 for (auto& b : bullets) {
@@ -473,7 +495,7 @@ b.active = false;
 player.hp--;
 player.invTimer = 1.2f;
 if (sfxHit) Mix_PlayChannel(-1, sfxHit, 0);
-if (player.hp <= 0) resetLevel();
+if (player.hp <= 0) resetLevelState(player, enemies, bullets, pickups, bossSpawned, camX, bgmLevel);
 }
 }
 }
