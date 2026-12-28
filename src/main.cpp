@@ -20,7 +20,7 @@ struct Texture {
 
 struct RectBox {
     float x, y, w, h;
-    bool jumpthru; // true = plataforma atravessável por baixo
+    bool jumpthru;
 };
 
 struct Prop {
@@ -39,14 +39,14 @@ struct Player {
     bool facingRight = true;
     int hp = 3;
     int maxHp = 3;
-    int gunHeld = 1; // 1 = Pistol, 2 = Shotgun
+    int gunHeld = 1;
     float invTimer = 0.0f;
     float animTimer = 0.0f;
     float shotAnimTimer = 0.0f;
 };
 
 struct Enemy {
-    int type; // 0 = Manuel, 1 = Diego, 2 = Chainsaw Boss
+    int type;
     float x, y;
     float vx, vy;
     int hp, maxHp;
@@ -65,7 +65,7 @@ struct Bullet {
 };
 
 struct Pickup {
-    int type; // 0 = Herb (+HP), 1 = Coin
+    int type;
     float x, y, vy;
     bool active;
 };
@@ -144,10 +144,10 @@ bool checkAABB(float ax, float ay, float aw, float ah, float bx, float by, float
 
 void setupProjection(bool widescreen, int& outGameW) {
     if (widescreen) {
-        outGameW = 424; // 960 / (544 / 240) = 423.5 -> 424x240 preenche 100% da tela do Vita
+        outGameW = 424;
         glViewport(0, 0, VITA_W, VITA_H);
     } else {
-        outGameW = 256; // 4:3 clássico centralizado
+        outGameW = 256;
         int viewW = (int)(256 * ((float)VITA_H / GAME_H));
         glViewport((VITA_W - viewW) / 2, 0, viewW, VITA_H);
     }
@@ -173,7 +173,6 @@ int main(int argc, char* argv[]) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    // Carregamento de Texturas originais do package.nw
     Texture texSky       = loadTexture("app0:assets/tiledbackground.png");
     Texture texForest    = loadTexture("app0:assets/forest.png");
     Texture texForest2   = loadTexture("app0:assets/forest2.png");
@@ -204,7 +203,6 @@ int main(int argc, char* argv[]) {
     Texture texBossHud   = loadTexture("app0:assets/bosshealth-sheet0.png");
     Texture texPause     = loadTexture("app0:assets/pause-sheet0.png");
 
-    // Áudios originais
     Mix_Chunk* sfxShoot   = Mix_LoadWAV("app0:assets/shoot.ogg");
     Mix_Chunk* sfxShotgun = Mix_LoadWAV("app0:assets/shotgun.ogg");
     Mix_Chunk* sfxJump    = Mix_LoadWAV("app0:assets/jump003.ogg");
@@ -215,7 +213,6 @@ int main(int argc, char* argv[]) {
     Mix_Music* bgmLevel   = Mix_LoadMUS("app0:assets/Level_II-003.ogg");
     Mix_Music* bgmBoss    = Mix_LoadMUS("app0:assets/bossfight-004.ogg");
 
-    // Geometria sólida e plataformas extraídas diretamente do layout "1" do data.js
     std::vector<RectBox> solids = {
         {0, 192, 480, 48, false},
         {512, 176, 128, 64, false},
@@ -230,7 +227,7 @@ int main(int argc, char* argv[]) {
         {1824, 192, 368, 48, false},
         {2192, 176, 32, 64, false},
         {2256, 160, 96, 80, false},
-        {2352, 160, 320, 16, true}, // Ponte de madeira
+        {2352, 160, 320, 16, true},
         {2672, 160, 96, 80, false},
         {2800, 176, 32, 64, false},
         {2864, 192, 32, 48, false},
@@ -246,7 +243,6 @@ int main(int argc, char* argv[]) {
         {4208, 192, 48, 48, false},
         {4288, 176, 96, 64, false},
         {4416, 160, 432, 80, false},
-        // Plataformas suspensas (Jumpthru)
         {304, 96, 144, 16, true},
         {304, 144, 48, 16, true},
         {1136, 96, 112, 16, true},
@@ -261,7 +257,6 @@ int main(int argc, char* argv[]) {
         {3840, 128, 48, 16, true}
     };
 
-    // Decorações do cenário (coordenadas exatas do data.js)
     std::vector<Prop> props = {
         {&texCar,      48,   192, 96, 48, 0.5f, 1.0f, false},
         {&texSign1,    176,  192, 32, 48, 0.0f, 1.0f, false},
@@ -272,17 +267,17 @@ int main(int argc, char* argv[]) {
         {&texSign1,    1184, 96,  32, 48, 0.0f, 1.0f, false},
         {&texSign1,    1568, 64,  32, 48, 0.0f, 1.0f, false},
         {&texHut,      1664, 48,  144,80, 0.0f, 0.0f, false},
-{&texSign2,    1824, 192, 48, 48, 0.0f, 1.0f, false},
-{&texSign1,    2032, 192, 32, 48, 0.0f, 1.0f, false},
-{&texBridgeSt, 2336, 96,  16, 64, 0.0f, 0.0f, false},
-{&texBridgeSt, 2688, 96,  16, 64, 0.0f, 0.0f, true},
-{&texSign1,    2704, 160, 32, 48, 0.0f, 1.0f, false},
-{&texSign2,    2928, 64,  48, 48, 0.0f, 1.0f, false},
-{&texSign2,    3840, 128, 48, 48, 0.0f, 1.0f, false},
-{&texSign1,    4224, 192, 32, 48, 0.0f, 1.0f, false},
-{&texHouse,    4432, 16,  208,144,0.0f, 0.0f, false},
-{&texSign2,    4640, 160, 48, 48, 0.0f, 1.0f, false}
-};
+        {&texSign2,    1824, 192, 48, 48, 0.0f, 1.0f, false},
+        {&texSign1,    2032, 192, 32, 48, 0.0f, 1.0f, false},
+        {&texBridgeSt, 2336, 96,  16, 64, 0.0f, 0.0f, false},
+        {&texBridgeSt, 2688, 96,  16, 64, 0.0f, 0.0f, true},
+        {&texSign1,    2704, 160, 32, 48, 0.0f, 1.0f, false},
+        {&texSign2,    2928, 64,  48, 48, 0.0f, 1.0f, false},
+        {&texSign2,    3840, 128, 48, 48, 0.0f, 1.0f, false},
+        {&texSign1,    4224, 192, 32, 48, 0.0f, 1.0f, false},
+        {&texHouse,    4432, 16,  208,144,0.0f, 0.0f, false},
+        {&texSign2,    4640, 160, 48, 48, 0.0f, 1.0f, false}
+    };
 Player player;
 std::vector enemies;
 std::vector bullets;
@@ -296,7 +291,6 @@ bullets.clear();
 pickups.clear();
 bossSpawned = false;
 camX = 0.0f;
-// Spawns originais de Manuel (type 0) e Diego (type 1) do data.js
 enemies = {
 {0, 420,  192, 0, 0, 3, 3, false, true, true, 0, 0},
 {0, 600,  176, 0, 0, 3, 3, false, true, true, 0, 0},
@@ -316,14 +310,10 @@ enemies = {
 if (bgmLevel) Mix_PlayMusic(bgmLevel, -1);
 };
 resetLevel();
-// Frames do Player (player-sheet0.png e player-sheet1.png)
 const int pIdle[4][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}};
 const int pWalk[5][2] = {{43, 43}, {85, 43}, {1, 85}, {43, 85}, {85, 85}};
-// Frames do Manuel (manuel-sheet0.png)
 const int mWalk[6][2] = {{1, 1}, {43, 1}, {85, 1}, {1, 43}, {43, 43}, {85, 43}};
-// Frames do Diego (diego-sheet0.png)
 const int dIdle[4][2] = {{1, 1}, {51, 1}, {1, 51}, {51, 51}};
-// Frames do Chainsaw Boss (chainsaw-sheet0.png)
 const int cWalk[5][2] = {{83, 83}, {165, 83}, {1, 165}, {83, 165}, {165, 165}};
 SceCtrlData pad, oldPad;
 memset(&oldPad, 0, sizeof(oldPad));
@@ -332,7 +322,6 @@ while (1) {
 sceCtrlPeekBufferPositive(0, &pad, 1);
 uint32_t pressed = pad.buttons & ~oldPad.buttons;
 if ((pad.buttons & SCE_CTRL_START) && (pad.buttons & SCE_CTRL_SELECT)) break;
-// Botão START abre/fecha o menu de pausa
 if (pressed & SCE_CTRL_START) {
 paused = !paused;
 }
@@ -347,11 +336,9 @@ resetLevel();
 paused = false;
 }
 } else {
-// Trocar arma (L1 ou Triângulo)
 if ((pressed & SCE_CTRL_LTRIGGER) || (pressed & SCE_CTRL_TRIANGLE)) {
 player.gunHeld = (player.gunHeld == 1) ? 2 : 1;
 }
-// Movimentação
 player.vx = 0.0f;
 if ((pad.buttons & SCE_CTRL_LEFT) || pad.lx < 80) {
 player.vx = -95.0f;
@@ -361,13 +348,11 @@ if ((pad.buttons & SCE_CTRL_RIGHT) || pad.lx > 175) {
 player.vx = 95.0f;
 player.facingRight = true;
 }
-// Pulo (X)
 if ((pressed & SCE_CTRL_CROSS) && player.onGround) {
 player.vy = -255.0f;
 player.onGround = false;
 if (sfxJump) Mix_PlayChannel(-1, sfxJump, 0);
 }
-// Atirar (Quadrado ou R1)
 if ((pressed & SCE_CTRL_SQUARE) || (pressed & SCE_CTRL_RTRIGGER)) {
 player.shotAnimTimer = 0.15f;
 float bx = player.x + (player.facingRight ? 14.0f : -14.0f);
@@ -383,7 +368,6 @@ bullets.push_back({bx, by, 320.0f * dir,   0.0f, false, true});
 bullets.push_back({bx, by, 310.0f * dir,  35.0f, false, true});
 }
 }
-// Física e Colisão com Plataformas do Jogador
 float prevY = player.y;
 player.vy += 650.0f * dt;
 player.x += player.vx * dt;
@@ -403,39 +387,35 @@ if (player.vx < 0 && player.x + 6 > s.x + s.w) player.x = s.x + s.w + 6;
 }
 }
 }
-// Caiu no buraco -> reinicia no checkpoint/início
 if (player.y > GAME_H + 30) {
 resetLevel();
 }
-// Spawna o Chefe Chainsaw ao chegar perto da casa final (x > 4320)
 if (!bossSpawned && player.x > 4320.0f) {
 bossSpawned = true;
 enemies.push_back({2, 4720.0f, 160.0f, 0, 0, 25, 25, false, true, true, 0, 0});
 if (bgmBoss) Mix_PlayMusic(bgmBoss, -1);
 }
-// Atualiza Câmera acompanhando o Leon
 float targetCam = player.x - (gameW * 0.4f);
 if (targetCam < 0.0f) targetCam = 0.0f;
 if (targetCam > LEVEL_W - gameW) targetCam = LEVEL_W - gameW;
 camX += (targetCam - camX) * 0.15f;
-// Atualiza Inimigos e IA
 for (auto& e : enemies) {
 if (!e.active) continue;
 float dist = player.x - e.x;
 if (std::abs(dist) > 360.0f && e.type != 2) continue;
 e.animTimer += dt * 8.0f;
 e.aiTimer += dt;
-if (e.type == 0) { // Manuel: persegue o jogador
+if (e.type == 0) {
 e.facingRight = (dist > 0);
 e.vx = e.facingRight ? 65.0f : -65.0f;
-} else if (e.type == 1) { // Diego: fica parado e arremessa machados
+} else if (e.type == 1) {
 e.facingRight = (dist > 0);
 e.vx = 0.0f;
 if (e.aiTimer > 2.2f) {
 e.aiTimer = 0.0f;
 bullets.push_back({e.x, e.y - 22.0f, e.facingRight ? 150.0f : -150.0f, -40.0f, true, true});
 }
-} else if (e.type == 2) { // Chefe Chainsaw: investida rápida
+} else if (e.type == 2) {
 e.facingRight = (dist > 0);
 e.vx = e.facingRight ? 88.0f : -88.0f;
 }
@@ -452,22 +432,20 @@ e.onGround = true;
 }
 }
 }
-// Colisão inimigo -> jogador
 float ew = (e.type == 2) ? 24.0f : 14.0f;
 float eh = (e.type == 2) ? 36.0f : 24.0f;
-if (player.invTimer <= 0.0f && checkAABB(player.x - 6, player.y - 24, 12, 24, e.x - ew/2, e.y - eh, ew, eh)) {
+if (player.invTimer <= 0.0f && checkAABB(player.x - 6, player.y - 24, 12, 24, e.x - ew / 2, e.y - eh, ew, eh)) {
 player.hp--;
 player.invTimer = 1.2f;
 if (sfxHit) Mix_PlayChannel(-1, sfxHit, 0);
 if (player.hp <= 0) resetLevel();
 }
 }
-// Atualiza Projéteis
 for (auto& b : bullets) {
 if (!b.active) continue;
 b.x += b.vx * dt;
 b.y += b.vy * dt;
-if (b.fromEnemy) b.vy += 120.0f * dt; // Arco do machado do Diego
+if (b.fromEnemy) b.vy += 120.0f * dt;
 if (b.x < camX - 40 || b.x > camX + gameW + 40 || b.y > GAME_H) {
 b.active = false;
 continue;
@@ -477,7 +455,7 @@ for (auto& e : enemies) {
 if (!e.active) continue;
 float ew = (e.type == 2) ? 26.0f : 16.0f;
 float eh = (e.type == 2) ? 40.0f : 28.0f;
-if (checkAABB(b.x - 4, b.y - 4, 8, 8, e.x - ew/2, e.y - eh, ew, eh)) {
+if (checkAABB(b.x - 4, b.y - 4, 8, 8, e.x - ew / 2, e.y - eh, ew, eh)) {
 b.active = false;
 e.hp -= (player.gunHeld == 2) ? 2 : 1;
 if (sfxHit) Mix_PlayChannel(-1, sfxHit, 0);
@@ -499,7 +477,6 @@ if (player.hp <= 0) resetLevel();
 }
 }
 }
-// Atualiza Itens dropados (Ervas e Moedas)
 for (auto& p : pickups) {
 if (!p.active) continue;
 p.vy += 400.0f * dt;
@@ -524,19 +501,15 @@ if (player.invTimer > 0.0f) player.invTimer -= dt;
 if (player.shotAnimTimer > 0.0f) player.shotAnimTimer -= dt;
 player.animTimer += dt * 10.0f;
 }
-// ==================== RENDERIZAÇÃO ====================
 glClearColor(0.12f, 0.12f, 0.80f, 1.0f);
 glClear(GL_COLOR_BUFFER_BIT);
-// 1. Camadas de Fundo com Parallax
 drawTiledX(texSky,     camX, 0.2f, 0.0f, 240.0f, (float)gameW);
 drawTiledX(texForest2, camX, 0.4f, 0.0f, 240.0f, (float)gameW);
 drawTiledX(texForest,  camX, 0.7f, 0.0f, 240.0f, (float)gameW);
-// 2. Decorações (Carro, Cabanas, Placas)
 for (const auto& pr : props) {
 if (pr.x + pr.w < camX - 64 || pr.x - pr.w > camX + gameW + 64) continue;
 drawSprite(*pr.tex, 0, 0, pr.tex->w, pr.tex->h, pr.x - camX, pr.y, pr.w, pr.h, pr.ox, pr.oy, pr.flipX);
 }
-// 3. Plataformas e Ponte
 for (const auto& s : solids) {
 if (s.x + s.w < camX || s.x > camX + gameW) continue;
 if (s.y >= 220 && s.w > 1000) continue;
@@ -550,13 +523,11 @@ drawRectColor(s.x - camX, s.y, s.w, s.h, 0.16f, 0.12f, 0.09f, 1.0f);
 drawRectColor(s.x - camX, s.y, s.w, 4.0f, 0.22f, 0.42f, 0.18f, 1.0f);
 }
 }
-// 4. Itens Dropados
 for (const auto& p : pickups) {
 if (!p.active) continue;
 if (p.type == 0) drawSprite(texHerb, 1, 1, 32, 32, p.x - camX, p.y, 24, 24, 0.5f, 0.8f, false);
 else drawSprite(texCoin, 1, 1, 32, 32, p.x - camX, p.y, 24, 24, 0.5f, 1.0f, false);
 }
-// 5. Inimigos e Chefe
 const Enemy* activeBoss = nullptr;
 for (const auto& e : enemies) {
 if (!e.active) continue;
@@ -573,7 +544,6 @@ int f = ((int)e.animTimer) % 5;
 drawSprite(texChainsaw, cWalk[f][0], cWalk[f][1], 80, 80, e.x - camX, e.y, 80, 80, 0.775f, 1.0f, e.facingRight);
 }
 }
-// 6. Jogador (Leon) + Braço da Arma
 bool blinkHide = (player.invTimer > 0.0f && ((int)(player.invTimer * 20) % 2 == 0));
 if (!blinkHide) {
 if (!player.onGround) {
@@ -591,7 +561,6 @@ int armX = (player.shotAnimTimer > 0.0f) ? 43 : 1;
 int armY = (player.shotAnimTimer > 0.0f) ? 43 : 1;
 drawSprite(armTex, armX, armY, 40, 40, player.x - camX, player.y - 15.0f, 40, 40, 0.375f, 0.625f, !player.facingRight);
 }
-// 7. Projéteis
 for (const auto& b : bullets) {
 if (!b.active) continue;
 if (b.fromEnemy) {
@@ -601,11 +570,9 @@ Texture& bTex = (player.gunHeld == 2) ? texBulletShot : texBullet;
 drawSprite(bTex, 0, 0, 16, 16, b.x - camX, b.y, 16, 16, 0.5f, 0.5f, b.vx < 0);
 }
 }
-// 8. HUD Superior (Arma equipada + Corações de Vida + Barra do Chefe)
 drawSprite(texHudBack, 0, 0, 28, 27, 22, 20, 28, 27, 0.5f, 0.5f, false);
 Texture& hudGun = (player.gunHeld == 2) ? texHudShot : texHudPistol;
 drawSprite(hudGun, 0, 0, 23, 27, 22, 20, 23, 27, 0.5f, 0.5f, false);
-// Linha 3hp do heartx3-sheet0.png (y=17): x=167 (0hp), x=84 (1hp), x=1 (2hp), x=1 (y=33 -> 3hp)
 int hSrcX = 167, hSrcY = 17;
 if (player.hp >= 3) { hSrcX = 1; hSrcY = 33; }
 else if (player.hp == 2) { hSrcX = 1; hSrcY = 17; }
@@ -617,7 +584,6 @@ drawSprite(texBossHud, 0, 0, 102, 21, bx, 16, 102, 21, 0.5f, 0.5f, false);
 float ratio = (float)activeBoss->hp / (float)activeBoss->maxHp;
 drawRectColor(bx - 42.0f, 12.0f, 84.0f * ratio, 8.0f, 0.85f, 0.1f, 0.1f, 1.0f);
 }
-// 9. Overlay de Pausa (Botão START)
 if (paused) {
 drawRectColor(0, 0, (float)gameW, (float)GAME_H, 0.0f, 0.0f, 0.0f, 0.65f);
 drawSprite(texPause, 0, 0, 24, 6, gameW * 0.5f, GAME_H * 0.45f, 72, 18, 0.5f, 0.5f, false);
