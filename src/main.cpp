@@ -89,9 +89,19 @@ typedef std::vector<Pickup> PickupList;
 typedef std::vector<BearTrap> TrapList;
 typedef std::vector<BreakableBox> BoxList;
 
-Texture loadTexture(const char* filename) {
+Texture loadTextureSmart(const std::string& baseName) {
     Texture tex;
-    SDL_Surface* surf = IMG_Load(filename);
+    std::vector<std::string> paths = {
+        "app0:assets/" + baseName + "-sheet0.png",
+        "app0:assets/" + baseName + ".png",
+        "app0:assets/" + baseName + "-sheet1.png"
+    };
+
+    SDL_Surface* surf = nullptr;
+    for (const auto& p : paths) {
+        surf = IMG_Load(p.c_str());
+        if (surf) break;
+    }
     if (!surf) return tex;
 
     SDL_Surface* rgba = SDL_ConvertSurfaceFormat(surf, SDL_PIXELFORMAT_ABGR8888, 0);
@@ -270,43 +280,42 @@ int main(int argc, char* argv[]) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        // Texturas originais (com -sheet0.png conforme exportado pelo Construct 2)
-    Texture texSky       = loadTexture("app0:assets/tiledbackground.png");
-    Texture texForest    = loadTexture("app0:assets/forest-sheet0.png");
-    if (texForest.id == 0) texForest = loadTexture("app0:assets/forest.png");
-    Texture texForest2   = loadTexture("app0:assets/forest2-sheet0.png");
-    if (texForest2.id == 0) texForest2 = loadTexture("app0:assets/forest2.png");
-    Texture texPlayer0   = loadTexture("app0:assets/player-sheet0.png");
+    // Texturas originais (com -sheet0.png conforme exportado pelo Construct 2)
+    Texture texSky       = loadTextureSmart("tiledbackground");
+    Texture texForest    = loadTextureSmart("forest");
+    Texture texForest2   = loadTextureSmart("forest2");
+    Texture texPlayer0   = loadTextureSmart("player");
     Texture texPlayer1   = loadTexture("app0:assets/player-sheet1.png");
-    Texture texArmPistol = loadTexture("app0:assets/armpistol-sheet0.png");
-    Texture texArmShot   = loadTexture("app0:assets/armshotgun-sheet0.png");
-    Texture texBullet    = loadTexture("app0:assets/bulletpistol-sheet0.png");
-    Texture texBulletShot= loadTexture("app0:assets/bulletshotgun-sheet0.png");
-    Texture texAxe       = loadTexture("app0:assets/diegoweapon-sheet0.png");
-    Texture texManuel    = loadTexture("app0:assets/manuel-sheet0.png");
-    Texture texDiego     = loadTexture("app0:assets/diego-sheet0.png");
-    Texture texMaria     = loadTexture("app0:assets/maria-sheet0.png");
-    Texture texChainsaw  = loadTexture("app0:assets/chainsaw-sheet0.png");
-    Texture texBearTrap  = loadTexture("app0:assets/beartrap-sheet0.png");
-    Texture texSmashBox  = loadTexture("app0:assets/smashbox-sheet0.png");
-    Texture texCar       = loadTexture("app0:assets/car-sheet0.png");
-    Texture texHut       = loadTexture("app0:assets/hut-sheet0.png");
-    Texture texHouse     = loadTexture("app0:assets/house-sheet0.png");
-    Texture texSign1     = loadTexture("app0:assets/sign1-sheet0.png");
-    Texture texSign2     = loadTexture("app0:assets/sign2-sheet0.png");
-    Texture texBridge    = loadTexture("app0:assets/bridgefalling-sheet0.png");
-    Texture texBridgeSt  = loadTexture("app0:assets/bridgestart-sheet0.png");
-    Texture texHerb      = loadTexture("app0:assets/herb-sheet0.png");
-    Texture texCoin      = loadTexture("app0:assets/coinbox-sheet0.png");
-    Texture texHearts    = loadTexture("app0:assets/heartx3-sheet0.png");
-    Texture texHudBack   = loadTexture("app0:assets/hudgunback-sheet0.png");
-    Texture texHudPistol = loadTexture("app0:assets/hudpistol-sheet0.png");
+    Texture texArmPistol = loadTextureSmart("armpistol");
+    Texture texArmShot   = loadTextureSmart("armshotgun");
+    Texture texBullet    = loadTextureSmart("bulletpistol");
+    Texture texBulletShot= loadTextureSmart("bulletshotgun");
+    Texture texAxe       = loadTextureSmart("diegoweapon");
+    Texture texManuel    = loadTextureSmart("manuel");
+    Texture texDiego     = loadTextureSmart("diego");
+    Texture texMaria     = loadTextureSmart("maria");
+    Texture texChainsaw  = loadTextureSmart("chainsaw");
+    Texture texBearTrap  = loadTextureSmart("beartrap");
+    Texture texSmashBox  = loadTextureSmart("smashbox");
+    Texture texCar       = loadTextureSmart("car");
+    Texture texHut       = loadTextureSmart("hut");
+    Texture texHouse     = loadTextureSmart("house");
+    Texture texSign1     = loadTextureSmart("sign1");
+    Texture texSign2     = loadTextureSmart("sign2");
+    Texture texBridge    = loadTextureSmart("bridgefalling");
+    Texture texBridgeSt  = loadTextureSmart("bridgestart");
+    Texture texHerb      = loadTextureSmart("herb");
+    Texture texCoin      = loadTextureSmart("coinbox");
+    Texture texHearts    = loadTextureSmart("heartx3");
+    Texture texHudBack   = loadTextureSmart("hudgunback");
+    Texture texHudPistol = loadTextureSmart("hudpistol");
     Texture texHudShot   = loadTexture("app0:assets/hudpistol-sheet1.png");
-    Texture texHudCoinBk = loadTexture("app0:assets/hudcoinback-sheet0.png");
-    Texture texHudCoin   = loadTexture("app0:assets/hudcoin-sheet0.png");
-    Texture texHudAmmo   = loadTexture("app0:assets/hudammo-sheet0.png");
-    Texture texBossHud   = loadTexture("app0:assets/bosshealth-sheet0.png");
-    Texture texPause     = loadTexture("app0:assets/pause-sheet0.png");
+    Texture texHudCoinBk = loadTextureSmart("hudcoinback");
+    Texture texHudCoin   = loadTextureSmart("hudcoin");
+    Texture texHudAmmo   = loadTextureSmart("hudammo");
+    Texture texBossHud   = loadTextureSmart("bosshealth");
+    Texture texPause     = loadTextureSmart("pause");
+
 
     // Decodifica os 5 tilemaps RLE originais do level1_data.h
     std::vector<int> gridTrees   = decodeRLE(MAP_TREES.rle,    MAP_TREES.cols * MAP_TREES.rows);
@@ -749,19 +758,19 @@ if (paused) {
 drawRectColor(0, 0, (float)gameW, (float)GAME_H, 0.0f, 0.0f, 0.0f, 0.65f);
 drawSprite(texPause, 0, 0, 24, 6, gameW * 0.5f, GAME_H * 0.45f, 72, 18, 0.5f, 0.5f, false);
 }
-// Barra de HP (3 Corações no topo, ao lado da arma)
-if (texHearts.id != 0) {
-    int frameH = texHearts.h / 4; // A folha heartx3-sheet0 tem 4 estados verticais (3, 2, 1, 0 corações)
-    if (frameH <= 0) frameH = 14;
-    int row = 3 - std::max(0, std::min(3, player.hp)); // hp=3 -> row 0; hp=0 -> row 3
-    drawSprite(texHearts, 0, row * frameH, texHearts.w, frameH, 74, 13, (float)texHearts.w, (float)frameH, 0.5f, 0.5f, false);
-} else {
-    // Fallback garantido caso o PNG tenha nome diferente
-    for (int i = 0; i < player.maxHp; ++i) {
-        float r = (i < player.hp) ? 0.9f : 0.25f;
-        drawRectColor(42.0f + i * 16.0f, 8.0f, 12.0f, 10.0f, r, 0.1f, 0.1f, 1.0f);
+    // Barra de HP (3 Corações no topo, ao lado da arma)
+    if (texHearts.id != 0) {
+        int frameH = texHearts.h / 4;
+        if (frameH <= 0) frameH = 14;
+        int row = 3 - std::max(0, std::min(3, player.hp));
+        drawSprite(texHearts, 0, row * frameH, texHearts.w, frameH, 74, 13, (float)texHearts.w, (float)frameH, 0.5f, 0.5f, false);
+    } else {
+        for (int i = 0; i < player.maxHp; ++i) {
+            float r = (i < player.hp) ? 0.9f : 0.25f;
+            drawRectColor(42.0f + i * 16.0f, 8.0f, 12.0f, 10.0f, r, 0.1f, 0.1f, 1.0f);
+        }
     }
-}        
+
 vglSwapBuffers(GL_FALSE);
 oldPad = pad;
 }
