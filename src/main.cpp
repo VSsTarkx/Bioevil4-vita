@@ -89,33 +89,19 @@ typedef std::vector<Pickup> PickupList;
 typedef std::vector<BearTrap> TrapList;
 typedef std::vector<BreakableBox> BoxList;
 
-Texture loadTextureSmart(const std::string& baseName) {
+TTexture loadTexture(const char* path) {
     Texture tex;
-    std::vector<std::string> paths = {
-        "app0:assets/" + baseName + "-sheet0.png",
-        "app0:assets/" + baseName + ".png",
-        "app0:assets/" + baseName + "-sheet1.png"
-    };
-
-    SDL_Surface* surf = nullptr;
-    for (const auto& p : paths) {
-        surf = IMG_Load(p.c_str());
-        if (surf) break;
-    }
+    SDL_Surface* surf = IMG_Load(path);
     if (!surf) return tex;
-
     SDL_Surface* rgba = SDL_ConvertSurfaceFormat(surf, SDL_PIXELFORMAT_ABGR8888, 0);
     SDL_FreeSurface(surf);
-
     tex.w = rgba->w;
     tex.h = rgba->h;
-
     glGenTextures(1, &tex.id);
     glBindTexture(GL_TEXTURE_2D, tex.id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tex.w, tex.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba->pixels);
-
     SDL_FreeSurface(rgba);
     return tex;
 }
